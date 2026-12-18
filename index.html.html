@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#176b38">
+
+<title>VayalKural AI</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f8f1;
+    color: #173b25;
+}
+
+header {
+    background: #176b38;
+    color: white;
+    text-align: center;
+    padding: 22px 10px;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 27px;
+}
+
+header p {
+    margin-bottom: 0;
+}
+
+.container {
+    max-width: 650px;
+    margin: 20px auto;
+    padding: 15px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 18px;
+    box-shadow: 0 3px 12px #00000012;
+}
+
+h2 {
+    color: #176b38;
+    font-size: 20px;
+}
+
+textarea {
+    width: 100%;
+    height: 120px;
+    padding: 12px;
+    border: 1px solid #bbb;
+    border-radius: 10px;
+    font-size: 16px;
+    resize: vertical;
+}
+
+button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 9px;
+    background: #218447;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.voice {
+    background: #176baf;
+}
+
+.stop {
+    background: #c0392b;
+}
+
+input[type="file"] {
+    width: 100%;
+    padding: 12px;
+    background: #f1f8f1;
+    border-radius: 8px;
+}
+
+#preview {
+    display: none;
+    width: 100%;
+    max-height: 250px;
+    object-fit: contain;
+    margin-top: 15px;
+    border-radius: 10px;
+}
+
+#answer {
+    background: #f0f8f0;
+    padding: 15px;
+    border-radius: 10px;
+    min-height: 80px;
+    white-space: pre-wrap;
+    line-height: 1.6;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #666;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🌾 VayalKural AI</h1>
+    <p>Voice of the Field</p>
+    <p>Smart Agriculture Assistant</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>🎤 Farmer Voice Complaint</h2>
+
+        <p>Speak in Tamil or type your plant problem.</p>
+
+        <textarea id="complaint"
+        placeholder="உங்கள் பயிரில் ஏற்பட்டுள்ள பிரச்சனையை இங்கே எழுதுங்கள்..."></textarea>
+
+        <button class="voice" onclick="startRecording()">
+            🎤 Start Tamil Recording
+        </button>
+
+        <button class="stop" onclick="stopRecording()">
+            Stop Recording
+        </button>
+    </div>
+
+    <div class="card">
+        <h2>📷 Upload Plant Image</h2>
+
+        <p>Upload a photo of your affected plant.</p>
+
+        <input type="file"
+        id="plantImage"
+        accept="image/*"
+        onchange="previewImage()">
+
+        <img id="preview" alt="Plant preview">
+    </div>
+
+    <div class="card">
+        <h2>🤖 AI Disease Analysis</h2>
+
+        <button id="analyzeButton" onclick="getAdvice()">
+            Get AI Advice
+        </button>
+
+        <h3>Diagnosis and Suggestions</h3>
+
+        <div id="answer">
+            Your AI-generated plant guidance will appear here.
+        </div>
+
+        <button class="voice" onclick="speakAdvice()">
+            🔊 Speak Tamil Advice
+        </button>
+
+        <button class="stop" onclick="stopVoice()">
+            Stop Voice
+        </button>
+    </div>
+
+</div>
+
+<footer>
+    VayalKural AI | Supporting Farmers with AI 🌱
+</footer>
+
+<script>
+
+// Cloudflare Worker backend
+const API_URL =
+"https://vayalkural-ai.lokesh151727.workers.dev";
+
+// Tamil voice recording
+let recognition;
+
+function startRecording() {
+
+    const SpeechRecognition =
+        window.SpeechRecognition ||
+        window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        alert("Voice recording is not supported in this browser. Try Google Chrome.");
+        return;
+    }
+
+    recognition = new SpeechRecognition();
+
+    recognition.lang = "ta-IN";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = function(event) {
+
+        let text = "";
+
+        for (let i = 0; i < event.results.length; i++) {
+            text += event.results[i][0].transcript + " ";
+        }
+
+        document.getElementById("complaint").value = text;
+    };
+
+    recognition.onerror = function(event) {
+        alert("Recording error: " + event.error);
+    };
+
+    recognition.start();
+}
+
+function stopRecording() {
+
+    if (recognition) {
+        recognition.stop();
+    }
+}
+
+// Image preview
+function previewImage() {
+
+    const file = document.getElementById("plantImage").files[0];
+
+    if (!file) return;
+
+    const preview = document.getElementById("preview");
+
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+}
+
+// Convert image into Base64
+function convertImage(file) {
+
+    return new Promise((resolve, reject) => {
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            resolve(reader.result.split(",")[1]);
+        };
+
+        reader.onerror = reject;
+
+        reader.readAsDataURL(file);
+    });
+}
+
+// Get AI diagnosis
+async function getAdvice() {
+
+    const complaint =
+        document.getElementById("complaint").value.trim();
+
+    const file =
+        document.getElementById("plantImage").files[0];
+
+    if (!complaint && !file) {
+        alert("Please describe the problem or upload a plant image.");
+        return;
+    }
+
+    const button = document.getElementById("analyzeButton");
+    const answer = document.getElementById("answer");
+
+    button.disabled = true;
+    answer.innerText = "Analyzing your plant problem. Please wait...";
+
+    try {
+
+        let image = null;
+        let mimeType = null;
+
+        if (file) {
+            image = await convertImage(file);
+            mimeType = file.type;
+        }
+
+        const response = await fetch(API_URL, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+
+                complaint: complaint,
+                image: image,
+                mimeType: mimeType
+
+            })
+
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Server error: " + response.status);
+        }
+
+        if (!data.diagnosis) {
+            throw new Error("No diagnosis was returned by the server.");
+        }
+
+        answer.innerText = data.diagnosis;
+
+    } catch (error) {
+
+        answer.innerText =
+            "Unable to get AI advice.\n\n" + error.message;
+
+    }
